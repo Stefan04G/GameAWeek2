@@ -3,34 +3,70 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerMovement : MonoBehaviour
 {
+    [Header("Movement Settings")]
     public float moveSpeed = 6f;
-    public float rotationSmoothTime = 0.1f;
-    public Transform cam;
+    public float jumpForce = 8f;
+    public float gravity = -20f;
 
     private CharacterController controller;
-    private float rotationSmoothVelocity;
+    private Animator anim;
+
+    private Vector3 velocity;
+    private bool isGrounded;
 
     void Start()
     {
         controller = GetComponent<CharacterController>();
-        if (cam == null && Camera.main != null)
-            cam = Camera.main.transform;
+        anim = GetComponentInChildren<Animator>();
     }
 
     void Update()
     {
+        HandleMovement();
+        HandleJump();
+        HandleCrouch();
+        ApplyGravity();
+    }
+
+    void HandleMovement()
+    {
         float h = Input.GetAxisRaw("Horizontal");
-        float v = Input.GetAxisRaw("Vertical");
-        Vector3 direction = new Vector3(h, 0f, v).normalized;
 
-        if (direction.magnitude >= 0.1f)
+        Vector3 move = new Vector3(0, 0, h).normalized;
+        controller.Move(move * moveSpeed * Time.deltaTime);
+
+        anim.SetFloat("Speed", Mathf.Abs(h));
+    }
+
+    void HandleJump()
+    {
+        isGrounded = controller.isGrounded;
+
+        if (isGrounded && velocity.y < 0)
+            velocity.y = -2f;
+
+        if (Input.GetKeyDown(KeyCode.W) && isGrounded)
         {
-            float targetAngle = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg + cam.eulerAngles.y;
-            float angle = Mathf.SmoothDampAngle(transform.eulerAngles.y, targetAngle, ref rotationSmoothVelocity, rotationSmoothTime);
-            transform.rotation = Quaternion.Euler(0f, angle, 0f);
-
-            Vector3 moveDir = Quaternion.Euler(0f, targetAngle, 0f) * Vector3.forward;
-            controller.Move(moveDir.normalized * moveSpeed * Time.deltaTime);
+            velocity.y = jumpForce;
+            anim.SetBool("IsJumping", true);
         }
+
+        if (isGrounded && anim.GetBool("IsJumping"))
+            anim.SetBool("IsJumping", false);
+    }
+
+    void HandleCrouch()
+    {
+        if (Input.GetKeyDown(KeyCode.S))
+            anim.SetBool("IsCrouching", true);
+
+        if (Input.GetKeyUp(KeyCode.S))
+            anim.SetBool("IsCrouching", false);
+    }
+
+    void ApplyGravity()
+    {
+        velocity.y += gravity * Time.deltaTime;
+        controller.Move(velocity * Time.deltaTime);
     }
 }
